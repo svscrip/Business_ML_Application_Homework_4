@@ -1,0 +1,28 @@
+# Конфигурация Alertmanager для запуска в Docker Compose (ДЗ 4).
+#
+# Внутри compose-сети webhook-приёмник доступен по DNS-имени webhook.
+# Локальный alertmanager/alertmanager.yml с 127.0.0.1 остаётся для запуска
+# без Docker.
+#
+# Этот файл монтируется в контейнер как
+# /etc/alertmanager/alertmanager.yml (см. docker-compose.yml).
+
+route:
+  # Все алерты идут в единственный webhook-приёмник.
+  receiver: local-webhook
+  # Группируем по имени алерта и сценарию: по одному уведомлению на пару.
+  group_by: ["alertname", "scenario"]
+  # Первое уведомление по группе ждём 5 секунд (для демо — быстро).
+  group_wait: 5s
+  # Интервал отправки обновлений уже открытой группы.
+  group_interval: 10s
+  # Повторно напоминаем о всё ещё активном алерте раз в час.
+  repeat_interval: 1h
+
+receivers:
+  - name: local-webhook
+    webhook_configs:
+      # JSONL-приёмник ДЗ: POST /alerts, ответ 200 {"status": "ok"}.
+      - url: "http://webhook:5001/alerts"
+        # Отправлять и уведомления о том, что алерт разрешился.
+        send_resolved: true

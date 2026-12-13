@@ -1,0 +1,36 @@
+# Pre-commit запускает форматтеры и линтеры перед каждым коммитом.
+# Установка: poetry run pre-commit install
+# Ручной запуск по всем файлам: poetry run pre-commit run --all-files
+default_language_version:
+  python: python3.12
+
+repos:
+  # Базовые проверки файлов: пробелы, переводы строк, YAML, большие файлы.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: check-merge-conflict
+      - id: debug-statements
+
+  # Единый форматтер Python-кода.
+  - repo: https://github.com/psf/black
+    rev: 24.10.0
+    hooks:
+      - id: black
+
+  # Сортировка импортов в стиле, совместимом с black.
+  - repo: https://github.com/PyCQA/isort
+    rev: 5.13.2
+    hooks:
+      - id: isort
+
+  # Линтер: ищет неиспользуемые импорты, ошибки стиля и потенциальные баги.
+  - repo: https://github.com/PyCQA/flake8
+    rev: 7.1.1
+    hooks:
+      - id: flake8

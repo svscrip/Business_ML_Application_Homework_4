@@ -1,0 +1,31 @@
+# Конфигурация Alertmanager для локального демо ДЗ 4.
+#
+# Запускать из папки alertmanager:
+#
+#   cd alertmanager
+#   ..\tools\alertmanager\alertmanager.exe --config.file=alertmanager.yml
+# (если бинарники лежат в версионированной папке, путь будет
+#  ..\tools\alertmanager-0.35.1.windows-amd64\alertmanager.exe)
+#
+# Предполагается, что webhook-приёмник из hw4.webhook_receiver запущен
+# на 127.0.0.1:5001 (см. --port в его CLI).
+
+route:
+  # Все алерты идут в единственный локальный webhook-приёмник.
+  receiver: local-webhook
+  # Группируем по имени алерта и сценарию: по одному уведомлению на пару.
+  group_by: ["alertname", "scenario"]
+  # Первое уведомление по группе ждём 5 секунд (для демо — быстро).
+  group_wait: 5s
+  # Интервал отправки обновлений уже открытой группы.
+  group_interval: 10s
+  # Повторно напоминаем о всё ещё активном алерте раз в час.
+  repeat_interval: 1h
+
+receivers:
+  - name: local-webhook
+    webhook_configs:
+      # JSONL-приёмник ДЗ: POST /alerts, ответ 200 {"status": "ok"}.
+      - url: "http://127.0.0.1:5001/alerts"
+        # Отправлять и уведомления о том, что алерт разрешился.
+        send_resolved: true

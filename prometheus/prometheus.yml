@@ -1,0 +1,37 @@
+# Конфигурация Prometheus для локального демо ДЗ 4.
+#
+# Запускать Prometheus нужно из папки prometheus, чтобы относительные пути
+# (rule_files, файлы правил) находились корректно:
+#
+#   cd prometheus
+#   ..\tools\prometheus\prometheus.exe --config.file=prometheus.yml
+# (если бинарники лежат в версионированной папке, путь будет
+#  ..\tools\prometheus-3.17.0.windows-amd64\prometheus.exe)
+#
+# Экспортёр метрик модели должен быть запущен отдельно:
+#
+#   .venv\Scripts\python.exe -m hw4.exporter --port 8000
+
+global:
+  # Экспортёр перечитывает metrics.json на каждый scrape, поэтому 5 секунд
+  # дают достаточно оперативную картину для локального демо.
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+# Файлы с правилами алертинга лежат рядом с этим конфигом.
+rule_files:
+  - "alerts.yml"
+
+# Куда Prometheus отправляет сработавшие алерты.
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - "127.0.0.1:9093"
+
+scrape_configs:
+  # Кастомный экспортёр метрик качества/дрифта/fairness модели credit-g.
+  - job_name: "credit_model_exporter"
+    static_configs:
+      - targets:
+          - "127.0.0.1:8000"

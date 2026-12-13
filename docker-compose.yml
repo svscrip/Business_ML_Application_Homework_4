@@ -1,0 +1,132 @@
+# Docker Compose v2 для локального демо ДЗ 4.
+#
+# Все app-сервисы (pipeline, exporter, webhook) собираются из одного образа
+# hw4-credit-drift:local. Prometheus и Alertmanager используют официальные
+# образы, закреплённые по версиям (как локальные бинарники из tools/).
+#
+# Порты публикуются только на 127.0.0.1: сервисы доступны с хоста, но не из
+# локальной сети. Между собой сервисы общаются по DNS-именам compose
+# (exporter:8000, webhook:5001, alertmanager:9093).
+name: hw4-credit-monitoring
+
+# Общая часть app-сервисов: один образ, один контекст сборки.
+x-app-service: &app-service
+  image: hw4-credit-drift:local
+  build:
+    context: .
+    dockerfile: Dockerfile
+
+services:
+  # One-shot прогон пайплайна: обучает модель, строит отчёты и пишет
+  # artifacts/metrics.json. Результаты остаются на хосте через bind mounts.
+  pipeline:
+    <<: *app-service
+    command: ["python", "-m", "hw4.pipeline"]
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./reports:/app/reports
+    restart: "no"
+
+  # Prometheus-экспортёр metrics.json. Стартует только после успешного
+  # завершения пайплайна; файл метрик монтируется только для чтения.
+  exporter:
+    <<: *app-service
+    command:
+      - python
+      - -m
+      - hw4.exporter
+      - --metrics-file
+      - artifacts/metrics.json
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    depends_on:
+      pipeline:
+        condition: service_completed_successfully
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/metrics', timeout=2).read()"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  # Приёмник webhook'ов Alertmanager: дописывает алерты в
+  # artifacts/alerts.jsonl, поэтому каталог смонтирован на запись.
+  webhook:
+    <<: *app-service
+    command:
+      - python
+      - -m
+      - hw4.webhook_receiver
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5001"
+      - --log-file
+      - artifacts/alerts.jsonl
+    volumes:
+      - ./artifacts:/app/artifacts
+    ports:
+      - "127.0.0.1:5001:5001"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=2).read()"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    # Явные пути не зависят от default CMD конкретного образа (официального
+    # или локального заменителя) и гарантируют, что смонтированный конфиг
+    # действительно используется.
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      exporter:
+        condition: service_healthy
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    # Явный путь к конфигу: не полагаемся на default CMD образа.
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./docker/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    depends_on:
+      webhook:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  alertmanager_data:

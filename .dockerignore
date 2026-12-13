@@ -1,0 +1,48 @@
+# Контекст сборки Docker-образа ДЗ 4.
+#
+# Исключаем всё, что не нужно для установки зависимостей и запуска hw4:
+# git-историю, локальное окружение, кэши, сгенерированные артефакты,
+# инструменты разработки и тесты. README.md, pyproject.toml, poetry.lock,
+# poetry.toml, config.yaml и src/ обязательны и не исключаются.
+
+# Git и окружение разработчика
+.git
+.gitignore
+.gitattributes
+.venv
+__pycache__
+*.py[cod]
+*.egg-info
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+.coverage.*
+htmlcov
+coverage.xml
+
+# Сборка Python
+dist
+build
+
+# Сгенерированные результаты пайплайна
+artifacts
+data
+models
+reports
+
+# Инструменты, тесты, скрипты и инфраструктура репозитория
+tools
+tests
+scripts
+docker
+.github
+.pre-commit-config.yaml
+.flake8
+*.log
+
+# IDE / OS
+.idea
+.vscode
+.DS_Store
+Thumbs.db

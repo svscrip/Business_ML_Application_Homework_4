@@ -1,0 +1,54 @@
+# Правила алертинга Prometheus для модели credit-g.
+#
+# Правила читаются Prometheus из этого же каталога (см. prometheus.yml).
+# Порог F1 = 0.50 откалиброван по baseline F1 ≈ 0.571: он ниже нормальных
+# колебаний, но ловит сильную деградацию (target shift даёт F1 ≈ 0.333).
+# Age shift (F1 ≈ 0.543) остаётся на drift-алертах, без F1-критика.
+#
+# Для локального демо используется короткий `for: 10s`, чтобы алерт было
+# видно почти сразу. В продакшене разумнее `for: 5m`, чтобы отсечь разовые
+# выбросы и не будить дежурного из-за одного неудачного batch'а.
+
+groups:
+  - name: credit_model_alerts
+    rules:
+      # Падение F1 по положительному классу в любом сценарии дрифта.
+      # Метрика reference исключена: это базовая точка сравнения.
+      - alert: CreditModelF1Drop
+        expr: 'credit_model_f1_bad{scenario!="reference"} < 0.50'
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: 'F1_bad упал ниже порога в сценарии {{ $labels.scenario }}'
+          description: >-
+            Сценарий {{ $labels.scenario }}: credit_model_f1_bad = {{ $value }},
+            что ниже порога 0.50. Проверьте дрифт данных и качество модели
+            относительно reference-набора.
+
+      # Общий дрифт датасета: Evidently зафиксировал дрейф хотя бы по одному
+      # признаку (доля дрейфующих колонок превысила порог).
+      - alert: CreditDatasetDrift
+        expr: 'credit_dataset_drift{scenario!="reference"} == 1'
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Дрифт датасета в сценарии {{ $labels.scenario }}'
+          description: >-
+            Сценарий {{ $labels.scenario }}: обнаружен дрифт датасета
+            (credit_dataset_drift = {{ $value }}). Посмотрите
+            credit_feature_drift по конкретным признакам.
+
+      # Дрифт целевой переменной: изменилось распределение target.
+      - alert: CreditTargetDrift
+        expr: 'credit_target_drift{scenario!="reference"} == 1'
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Дрифт целевой переменной в сценарии {{ $labels.scenario }}'
+          description: >-
+            Сценарий {{ $labels.scenario }}: обнаружен дрифт target
+            (credit_target_drift = {{ $value }}). Качество модели на таком
+            сценарии может быть нестабильным.

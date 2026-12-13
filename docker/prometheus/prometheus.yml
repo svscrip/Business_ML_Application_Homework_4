@@ -1,0 +1,32 @@
+# Конфигурация Prometheus для запуска в Docker Compose (ДЗ 4).
+#
+# Внутри compose-сети сервисы обращаются друг к другу по DNS-именам:
+# exporter:8000 и alertmanager:9093. Локальный prometheus/prometheus.yml
+# с 127.0.0.1 остаётся для запуска без Docker.
+#
+# Этот файл монтируется в контейнер как
+# /etc/prometheus/prometheus.yml (см. docker-compose.yml).
+
+global:
+  # Экспортёр перечитывает metrics.json на каждый scrape, поэтому 5 секунд
+  # дают достаточно оперативную картину для демо.
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+# Файлы с правилами алертинга монтируются в контейнер отдельным volume.
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+# Куда Prometheus отправляет сработавшие алерты.
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - "alertmanager:9093"
+
+scrape_configs:
+  # Кастомный экспортёр метрик качества/дрифта/fairness модели credit-g.
+  - job_name: "credit_model_exporter"
+    static_configs:
+      - targets:
+          - "exporter:8000"

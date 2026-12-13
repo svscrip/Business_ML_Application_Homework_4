@@ -1,0 +1,16 @@
+[flake8]
+# Длина строки согласована с black.
+max-line-length = 88
+# E203 и W503 конфликтуют с форматированием black.
+extend-ignore = E203, W503
+exclude =
+    .git,
+    .venv,
+    __pycache__,
+    build,
+    dist,
+    artifacts,
+    data,
+    models,
+    reports,
+    tools
